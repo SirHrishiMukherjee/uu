@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3×3 Correspondence Grid — GR • QM • HR</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#0e141b;
+    --card:#121a24;
+    --accent:#6ee7ff;
+    --accent2:#9b8cff;
+    --text:#e6eef7;
+    --muted:#a9b6c6;
+    --grid:#1f2b39;
+    --ring:#2b95ff55;
+    --shadow:0 20px 40px rgba(0,0,0,.45);
+    --radius:18px;
+    --speed:.25s;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background: radial-gradient(1200px 600px at 10% -10%, #12202d 0%, transparent 70%),
+                radial-gradient(900px 600px at 120% 20%, #1c1530 0%, transparent 70%),
+                var(--bg);
+    color:var(--text);
+    font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+  }
+
+  header{
+    padding:28px 22px 10px;
+    display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+  }
+  h1{margin:0; font-size: clamp(20px, 2.4vw, 32px); letter-spacing:.3px}
+  .sub{color:var(--muted); font-size:.95rem}
+
+  .grid-wrap{
+    max-width:1100px; margin: 14px auto 60px; padding: 0 20px;
+  }
+  .grid{
+    background: linear-gradient(to right, var(--grid) 1px, transparent 1px) 0 0 / calc(33.333% ) 100%,
+                linear-gradient(to bottom, var(--grid) 1px, transparent 1px) 0 0 / 100% calc(33.333%);
+    border:1px solid var(--grid);
+    border-radius: var(--radius);
+    overflow:hidden;
+    box-shadow: var(--shadow);
+    display:grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  .cell{
+    position:relative;
+    background: linear-gradient(180deg, #121a24 0%, #0e151e 100%);
+    min-height:120px;
+    padding:22px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    transition: transform var(--speed), background var(--speed), outline var(--speed);
+    outline: 0px solid transparent;
+  }
+  .cell:hover{
+    transform: translateY(-2px);
+    background: linear-gradient(180deg, #142031 0%, #0f1a27 100%);
+    outline: 1px solid var(--ring);
+  }
+  .badge{
+    position:absolute; top:10px; left:12px;
+    font-size:.74rem; letter-spacing:.08em; color:var(--muted);
+    background:#0d1520; border:1px solid #1d2a3a; padding:3px 8px; border-radius:999px;
+  }
+  .label{
+    font-weight:600; font-size: clamp(16px, 1.9vw, 22px);
+    text-align:center;
+    line-height:1.25;
+  }
+  .col-highlight{
+    box-shadow: inset 0 0 0 9999px rgba(108, 180, 255, 0.06);
+  }
+
+  /* Legend */
+  .legend{
+    display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 22px;
+  }
+  .pill{
+    padding:6px 10px; border:1px solid #213144; border-radius:999px; color:var(--muted); font-size:.86rem;
+    background: #0e141b;
+  }
+
+  /* Modal (slide-over “subpage”) */
+  .modal{
+    position: fixed; inset:0; display:none; place-items:stretch;
+    background: rgba(4,7,12,.55);
+    z-index: 50;
+    backdrop-filter: blur(6px);
+  }
+  .modal.show{display:grid;}
+  .sheet{
+    margin-left:auto; width:min(720px, 100%); height:100%;
+    background: linear-gradient(180deg, #0c131b 0%, #0a1118 100%);
+    border-left:1px solid #1f2b39;
+    box-shadow: -30px 0 60px rgba(0,0,0,.35);
+    transform: translateX(12px);
+    opacity:0;
+    transition: transform var(--speed) ease, opacity var(--speed) ease;
+    display:flex; flex-direction:column;
+  }
+  .modal.show .sheet{transform:none; opacity:1;}
+
+  .sheet-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 18px; border-bottom:1px solid #1d2a34;
+    position:sticky; top:0; background: linear-gradient(180deg, #0e1620 0%, #0b121a 100%);
+    z-index:1;
+  }
+  .sheet-title{
+    font-weight:700; letter-spacing:.2px; font-size:1.1rem;
+  }
+  .close-btn{
+    all:unset; cursor:pointer;
+    padding:10px 12px; border:1px solid #223449; border-radius:12px; color:var(--text);
+    background: #101a25;
+  }
+  .close-btn:hover{ border-color:#2b95ff; }
+
+  .sheet-body{
+    overflow:auto; padding: 18px 22px 80px;
+  }
+  .card{
+    background:var(--card); border:1px solid #1e2b3a; border-radius:16px; padding:16px 18px; margin:12px 0;
+  }
+  .card h3{margin:.2rem 0 .4rem; font-size:1rem}
+  .muted{color:var(--muted)}
+  .kpi{
+    display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-top:8px;
+  }
+  .kpi > div{
+    background:#0e1721; border:1px solid #1f2b39; border-radius:12px; padding:12px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  code{
+    background:#0c141d; border:1px solid #1b2837; padding:2px 6px; border-radius:8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:.92em;
+  }
+  a{color:var(--accent)}
+  @media (max-width:740px){
+    .grid{grid-template-columns:1fr;}
+    .kpi{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Correspondence Grid</h1>
+    <div class="sub">Columns correspond: (GR, Tears of Allah, Earth) • (QM, New Testament, Moon) • (HR, Arjuna’s Journey, Mars)</div>
+  </header>
+
+  <div class="grid-wrap">
+    <div class="legend">
+      <span class="pill">Row I: Physics (GR • QM • HR)</span>
+      <span class="pill">Row II: Works (Tears • New Testament • Arjuna)</span>
+      <span class="pill">Row III: Worlds (Earth • Moon • Mars)</span>
+      <span class="pill">Click any cell for the subpage</span>
+    </div>
+
+    <div class="grid" id="grid">
+      <!-- Row I -->
+      <button class="cell" data-col="1" data-key="GR">
+        <span class="badge">Row I</span>
+        <div class="label">GR</div>
+      </button>
+      <button class="cell" data-col="2" data-key="QM">
+        <span class="badge">Row I</span>
+        <div class="label">QM</div>
+      </button>
+      <button class="cell" data-col="3" data-key="HR">
+        <span class="badge">Row I</span>
+        <div class="label">HR</div>
+      </button>
+
+      <!-- Row II -->
+      <button class="cell" data-col="1" data-key="Tears">
+        <span class="badge">Row II</span>
+        <div class="label">The Tears of Allah</div>
+      </button>
+      <button class="cell" data-col="2" data-key="NT">
+        <span class="badge">Row II</span>
+        <div class="label">The New Testament</div>
+      </button>
+      <button class="cell" data-col="3" data-key="Arjuna">
+        <span class="badge">Row II</span>
+        <div class="label">Arjuna’s Journey</div>
+      </button>
+
+      <!-- Row III -->
+      <button class="cell" data-col="1" data-key="Earth">
+        <span class="badge">Row III</span>
+        <div class="label">Earth</div>
+      </button>
+      <button class="cell" data-col="2" data-key="Moon">
+        <span class="badge">Row III</span>
+        <div class="label">Moon</div>
+      </button>
+      <button class="cell" data-col="3" data-key="Mars">
+        <span class="badge">Row III</span>
+        <div class="label">Mars</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal / Subpage -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <div class="sheet-title" id="sheetTitle">Title</div>
+        <button class="close-btn" id="closeBtn" aria-label="Close (Esc)">Close</button>
+      </div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+<script>
+  // --- Column-aware hover highlight ---
+  const grid = document.getElementById('grid');
+  grid.addEventListener('mouseover', (e)=>{
+    const btn = e.target.closest('.cell');
+    if(!btn) return;
+    const col = btn.dataset.col;
+    document.querySelectorAll('.cell').forEach(c=>{
+      c.classList.toggle('col-highlight', c.dataset.col === col);
+    });
+  });
+  grid.addEventListener('mouseleave', ()=>{
+    document.querySelectorAll('.cell').forEach(c=>c.classList.remove('col-highlight'));
+  });
+
+  // --- Subpage content (rich, prefilled) ---
+  const content = {
+    // Row I — Physics
+    GR: {
+      title: "GR — General Relativity",
+      html: `
+        <div class="card">
+          <h3>Core idea</h3>
+          <p>Spacetime curvature replaces Newtonian gravity. Matter tells spacetime how to curve; curvature tells matter how to move.</p>
+        </div>
+        <div class="card">
+          <h3>Field equations</h3>
+          <p><code>G_{μν} + Λ g_{μν} = 8πG T_{μν}</code></p>
+          <p class="muted">Predicts: gravitational waves, black holes, light bending, time dilation, perihelion precession, cosmological expansion.</p>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Geometry</div><div><code>R_{μναβ}, R_{μν}, R</code></div></div>
+          <div><div class="muted">Tests</div><div>Shapiro delay, LIGO/Virgo/KAGRA waves, GPS timing</div></div>
+          <div><div class="muted">Limits</div><div>Breaks with QM at singularities → QG needed</div></div>
+        </div>
+      `
+    },
+    QM: {
+      title: "QM — Quantum Mechanics",
+      html: `
+        <div class="card">
+          <h3>Core idea</h3>
+          <p>Physical systems are described by states in a Hilbert space; outcomes are probabilistic with amplitudes that interfere.</p>
+        </div>
+        <div class="card">
+          <h3>Canonical pieces</h3>
+          <ul>
+            <li>Superposition &amp; interference</li>
+            <li>Uncertainty: <code>Δx Δp ≥ ħ/2</code></li>
+            <li>Unitary evolution: <code>iħ ∂<sub>t</sub> |ψ⟩ = Ĥ |ψ⟩</code></li>
+            <li>Measurement postulate &amp; decoherence</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Formalisms</div><div>Schrödinger, Heisenberg, Path integrals</div></div>
+          <div><div class="muted">Entanglement</div><div>Bell nonlocal correlations</div></div>
+          <div><div class="muted">Extensions</div><div>QFT, Standard Model, QIS</div></div>
+        </div>
+      `
+    },
+    HR: {
+      title: "HR — Hawking Radiation (Hawking Radiation ≠ Human Resources 😄)",
+      html: `
+        <div class="card">
+          <h3>What it is</h3>
+          <p>Quantum fields on a curved spacetime with an event horizon predict black holes emit a nearly blackbody spectrum. This makes black holes thermodynamic objects with temperature and entropy.</p>
+        </div>
+        <div class="card">
+          <h3>Key relations</h3>
+          <ul>
+            <li>Temperature (Schwarzschild mass <code>M</code>): <br/>
+              <code>T_H = ħ c^3 / (8 π G M k_B)</code></li>
+            <li>Power (order-of-magnitude): <br/>
+              <code>P ∝ ħ c^6 / (G^2 M^2)</code> (exact prefactor depends on greybody factors; canonical estimate: <code>P ≈ ħ c^6 / (15360 π G^2 M^2)</code>)</li>
+            <li>Lifetime (evaporation time): <br/>
+              <code>τ ∝ G^2 M^3 / (ħ c^4)</code> (canonical estimate: <code>τ ≈ 5120 π G^2 M^3 / (ħ c^4)</code>)</li>
+            <li>Entropy (Bekenstein–Hawking): <br/>
+              <code>S = k_B A / (4 ℓ_p^2)</code> with <code>A</code> the horizon area</li>
+          </ul>
+          <p class="muted">Spectrum deviates from perfect blackbody by spin-dependent greybody factors (curvature scatters modes).</p>
+        </div>
+        <div class="card">
+          <h3>Heuristic vs. derivation</h3>
+          <p><em>Heuristic “pair-production at the horizon”</em> is a picture; the rigorous result comes from Bogoliubov transformations between in/out field modes across the horizon in a stationary spacetime, yielding a thermal occupation.</p>
+        </div>
+        <div class="card">
+          <h3>Conceptual stakes</h3>
+          <ul>
+            <li><strong>Black hole thermodynamics</strong>: 4 laws mirror ordinary thermodynamics.</li>
+            <li><strong>Information problem</strong>: How does unitary quantum evolution reconcile with apparent thermal emission?</li>
+            <li><strong>Page curve</strong>: Entanglement entropy rises then falls if evaporation is unitary; ties to quantum extremal surfaces/islands (high-level idea).</li>
+            <li><strong>Analogue horizons</strong>: Laboratory systems (e.g., fluids/condensates) can exhibit horizon-like mode conversion with thermal features.</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div>
+            <div class="muted">Scales</div>
+            <div>Astro BH: <code>T_H</code> is tiny (nK–pK). Primordial small BH: hotter, faster evaporation.</div>
+          </div>
+          <div>
+            <div class="muted">Observables</div>
+            <div>Direct detection for stellar-mass BHs is infeasible; signatures are relevant for hypothetical small BHs.</div>
+          </div>
+          <div>
+            <div class="muted">Crossroads</div>
+            <div>GR + QFT → toward quantum gravity (holography, semiclassical backreaction, islands).</div>
+          </div>
+        </div>
+      `
+    },
+
+    // Row II — Works (as remembered in your corpus)
+    Tears: {
+      title: "The Tears of Allah — Hrishi Mukherjee",
+      html: `
+        <div class="card">
+          <h3>Synopsis (from memory)</h3>
+          <p>A reflective, cross-civilizational meditation interweaving faith, geopolitics, and human striving—part of your broader Simulon/Infosophy arc. Themes of moral calculus, destiny, and reconciliation thread through episodic vignettes.</p>
+        </div>
+        <div class="card">
+          <h3>Motifs</h3>
+          <ul>
+            <li>Trial by paradox; compassion in conflict</li>
+            <li>Symbols bridging myth and policy</li>
+            <li>Edges of revelation vs. reason</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Axis</div><div>Ethical &amp; civilizational</div></div>
+          <div><div class="muted">Tone</div><div>Contemplative, world-spanning</div></div>
+          <div><div class="muted">Links</div><div>Simulon ethos • Infosophy currents</div></div>
+        </div>
+      `
+    },
+    NT: {
+      title: "The New Testament — Hrishi Mukherjee",
+      html: `
+        <div class="card">
+          <h3>Positioning (from memory)</h3>
+          <p>A critical/philosophical counter-reading that dialogues with tradition while advancing your meta-framework of mnality and infosophy.</p>
+        </div>
+        <div class="card">
+          <h3>Threads</h3>
+          <ul>
+            <li>Doctrine vs. praxis</li>
+            <li>Symbolic algebra of belief (Allism/Nullism echoes)</li>
+            <li>Historical narrative reframed</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Axis</div><div>Hermeneutics &amp; critique</div></div>
+          <div><div class="muted">Style</div><div>Analytic with poetic edges</div></div>
+          <div><div class="muted">Bridge</div><div>Links to “K” and Simulon canon</div></div>
+        </div>
+      `
+    },
+    Arjuna: {
+      title: "Arjuna’s Journey — Hrishi Mukherjee",
+      html: `
+        <div class="card">
+          <h3>Essence (from memory)</h3>
+          <p>Modern metaphysical odyssey echoing the Gita’s counsel—agency, duty, and transcendence—recast inside your Simulonic cosmology.</p>
+        </div>
+        <div class="card">
+          <h3>Motifs</h3>
+          <ul>
+            <li>Warrior’s doubt ⇒ coherent action</li>
+            <li>Resonant paths across timelines</li>
+            <li>Field geometry as moral topology</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Axis</div><div>Ethics under uncertainty</div></div>
+          <div><div class="muted">Form</div><div>Myth-techno hybrid</div></div>
+          <div><div class="muted">Tie-in</div><div>Leads to warp-mnality synthesis</div></div>
+        </div>
+      `
+    },
+
+    // Row III — Worlds
+    Earth: {
+      title: "Earth — Baseline Civilization Frame",
+      html: `
+        <div class="card">
+          <h3>Role in your mapping</h3>
+          <p>Reference world for culture, ethics, and empirical calibration. Baseline for Simulon’s socio-tech transformations.</p>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Focus</div><div>Plural networks • Governance models</div></div>
+          <div><div class="muted">Physics</div><div>GR/QM tested; HR negligible thermally</div></div>
+          <div><div class="muted">Narrative</div><div>Launchpad for “New Canada” &amp; Enterprise</div></div>
+        </div>
+      `
+    },
+        Moon: {
+      title: "Moon — Nearfield Expansion",
+      html: `
+        <div class="card">
+          <h3>Why it matters</h3>
+          <p>Testbed for Simulon logistics, resource chains, and symbolic governance pilots in low-gravity, high-latency environments.</p>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Ops</div><div>ISRU, comms, autonomy</div></div>
+          <div><div class="muted">Science</div><div>Radiation regimes, regolith, astronomy</div></div>
+          <div><div class="muted">Narrative</div><div>Moon as first outer node in Earth–Moon–Mars triad</div></div>
+        </div>
+      `
+    },
+    Mars: {
+      title: "Mars — Frontier Civilization Frame",
+      html: `
+        <div class="card">
+          <h3>Role in your mapping</h3>
+          <p>Mars anchors long-duration settlement planning, symbolizing transformative risk and expansion in your Simulonic Republic visions.</p>
+        </div>
+        <div class="card">
+          <h3>Challenges</h3>
+          <ul>
+            <li>Thin atmosphere &amp; radiation exposure</li>
+            <li>ISRU for water, oxygen, fuel</li>
+            <li>Psychosocial strain of distance &amp; delay</li>
+          </ul>
+        </div>
+        <div class="kpi">
+          <div><div class="muted">Science</div><div>Astrobiology, paleoclimate, geology</div></div>
+          <div><div class="muted">Ops</div><div>Colonization strategies, UBI &amp; governance testing</div></div>
+          <div><div class="muted">Narrative</div><div>Mars completes the Earth–Moon–Mars symbolic column (with HR, Arjuna)</div></div>
+        </div>
+      `
+    }
+  };
+
+  // --- Modal logic ---
+  const modal = document.getElementById('modal');
+  const sheetTitle = document.getElementById('sheetTitle');
+  const sheetBody = document.getElementById('sheetBody');
+  const closeBtn = document.getElementById('closeBtn');
+
+  grid.addEventListener('click', (e)=>{
+    const btn = e.target.closest('.cell');
+    if(!btn) return;
+    const key = btn.dataset.key;
+    if(content[key]){
+      sheetTitle.textContent = content[key].title;
+      sheetBody.innerHTML = content[key].html;
+      modal.classList.add('show');
+    }
+  });
+
+  function closeModal(){ modal.classList.remove('show'); }
+  closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', e=>{ if(e.target===modal) closeModal(); });
+  document.addEventListener('keydown', e=>{ if(e.key==="Escape") closeModal(); });
+</script>
+
+</body>
+</html>
